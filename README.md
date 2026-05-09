@@ -102,6 +102,32 @@ Use this for a smaller build when you do not want to bundle OCR:
 .\scripts\Build-MyaDinTran.ps1 -NoTesseractBundle
 ```
 
+## Installer Build
+
+For a normal one-click Windows installer, install Inno Setup once on the build
+machine:
+
+```powershell
+winget install --id JRSoftware.InnoSetup -e
+```
+
+Then build the setup file:
+
+```powershell
+.\scripts\Build-Installer.ps1 -Version 0.1.0
+```
+
+The installer output is written to:
+
+```text
+installer-output\MyaDinTran-Setup-0.1.0.exe
+```
+
+Users do not need Python, PyQt, pytesseract, or Tesseract installed separately.
+The installer deploys the PyInstaller app and bundled OCR files into the user's
+local app folder. API keys and runtime settings are saved under
+`%LOCALAPPDATA%\MyaDinTran`, not in the install directory.
+
 For Gemini free tier testing, keep `TRANSLATION_MIN_INTERVAL_MS=4200` to stay near
 the `gemini-2.5-flash-lite` free-tier request rate. Cached subtitle lines still
 show immediately.

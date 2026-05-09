@@ -56,3 +56,5 @@ if (-not $NoTesseractBundle) {
 $pyinstallerArgs += @("src\myadintran\__main__.py")
 
 python @pyinstallerArgs
+
+Copy-Item ".env.example" "dist\MyaDinTran\.env.example" -Force

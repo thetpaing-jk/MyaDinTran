@@ -8,6 +8,7 @@ __pycache__/
 dist/
 build/
 build-vendor/
+installer-output/
 *.spec
 *.egg-info/
 .pytest_cache/

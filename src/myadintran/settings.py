@@ -26,8 +26,14 @@ class AppSettings:
 
 def env_path() -> Path:
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).parent / ".env"
+        return _app_dir() / ".env"
     return Path.cwd() / ".env"
+
+
+def portable_env_path() -> Path | None:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent / ".env"
+    return None
 
 
 def _bundled_tesseract_candidates() -> list[Path]:
@@ -72,6 +78,9 @@ def _app_dir() -> Path:
 
 
 def load_settings() -> AppSettings:
+    legacy_env = portable_env_path()
+    if legacy_env is not None and legacy_env.exists() and not env_path().exists():
+        load_dotenv(legacy_env, override=False)
     load_dotenv(env_path(), override=True)
     app_dir = _app_dir()
     env_tesseract_cmd = os.getenv("TESSERACT_CMD", "").strip()
