@@ -7,6 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $bundleRoot = Join-Path $projectRoot "build-vendor\tesseract"
+$iconPath = Join-Path $projectRoot "src\myadintran\assets\myadintran.ico"
 
 Set-Location $projectRoot
 
@@ -15,8 +16,10 @@ $pyinstallerArgs = @(
     "--noconfirm",
     "--clean",
     "--windowed",
+    "--icon", $iconPath,
     "--name", "MyaDinTran",
     "--paths", "src",
+    "--add-data", "src\myadintran\assets\myadintran.ico;myadintran\assets",
     "--collect-all", "google.genai",
     "--collect-all", "openai",
     "--collect-all", "dxcam",

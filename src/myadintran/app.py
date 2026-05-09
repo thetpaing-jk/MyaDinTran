@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import sys
 from collections import deque
+from pathlib import Path
 
 from PyQt6.QtCore import QPoint, QRectF, QSize, Qt, QThreadPool, QTimer
-from PyQt6.QtGui import QColor, QFont, QIntValidator, QPainter
+from PyQt6.QtGui import QColor, QFont, QIcon, QIntValidator, QPainter
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -35,6 +36,19 @@ from myadintran.region_selector import RegionSelector
 from myadintran.settings import load_settings, save_env_settings
 from myadintran.translator import ApiUsageSnapshot, create_translator
 from myadintran.workers import FunctionWorker
+
+
+def app_icon_path() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "myadintran" / "assets" / "myadintran.ico"
+    return Path(__file__).resolve().parent / "assets" / "myadintran.ico"
+
+
+def app_icon() -> QIcon:
+    icon_path = app_icon_path()
+    if icon_path.exists():
+        return QIcon(str(icon_path))
+    return QIcon()
 
 
 APP_STYLES = """
@@ -534,6 +548,7 @@ class SettingsDialog(QDialog):
     def __init__(self, parent: QWidget, settings) -> None:
         super().__init__(parent)
         self.setWindowTitle("settings - api configuration")
+        self.setWindowIcon(app_icon())
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setModal(True)
@@ -884,6 +899,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = load_settings()
         self.setWindowTitle("MyaDinTran")
+        self.setWindowIcon(app_icon())
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.resize(920, 700)
@@ -1597,6 +1613,7 @@ class MainWindow(QMainWindow):
 def main() -> None:
     app = QApplication(sys.argv)
     app.setApplicationName("MyaDinTran")
+    app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(True)
     app.setStyle("Fusion")
 
