@@ -1235,8 +1235,7 @@ class MainWindow(QMainWindow):
     def _init_pipeline(self) -> None:
         if not self.active_api_key():
             self.pipeline = None
-            self.set_status(f"{self.settings.translation_provider} API key missing")
-            self.show_missing_api_key_alert()
+            self.set_status("Ready - add API key before translating")
             return
 
         try:
@@ -1324,8 +1323,7 @@ class MainWindow(QMainWindow):
                 if self.pipeline is not None:
                     self.pipeline.set_paused(True)
                 self.pipeline = None
-                self.set_status(f"{self.settings.translation_provider} API key missing")
-                self.show_missing_api_key_alert()
+                self.set_status("Ready - add API key before translating")
                 return
             if self.pipeline is not None:
                 self.pipeline.update_translation_settings(
