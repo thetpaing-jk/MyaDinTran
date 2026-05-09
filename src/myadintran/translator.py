@@ -45,7 +45,7 @@ def _header(headers: object, name: str) -> str | None:
 class GeminiTranslator:
     def __init__(self, api_key: str, model: str) -> None:
         if not api_key:
-            raise ValueError("GEMINI_API_KEY is missing. Add it to .env first.")
+            raise ValueError("API key is not set.")
 
         from google import genai
 
@@ -71,7 +71,7 @@ class GeminiTranslator:
 class OpenAiTranslator:
     def __init__(self, api_key: str, model: str) -> None:
         if not api_key:
-            raise ValueError("OPENAI_API_KEY is missing. Add it in Settings first.")
+            raise ValueError("API key is not set.")
 
         from openai import OpenAI
 

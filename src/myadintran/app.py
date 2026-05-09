@@ -788,7 +788,7 @@ class SettingsDialog(QDialog):
     def verify_key(self) -> None:
         provider, api_key, model = self.selected_provider_config()
         if not api_key:
-            self.verify_status.setText("Missing key")
+            self.verify_status.setText("API key is not set")
             return
 
         self.verify_button.setEnabled(False)
@@ -1288,12 +1288,11 @@ class MainWindow(QMainWindow):
         return f"{self.settings.translation_provider}:{self.active_model()}"
 
     def show_missing_api_key_alert(self) -> None:
-        provider = "OpenAI" if self.settings.translation_provider == "openai" else "Gemini"
         QMessageBox.warning(
             self,
-            "API key required",
+            "API key is not set",
             (
-                f"{provider} API key is not set yet.\n\n"
+                "API key is not set.\n\n"
                 "Open Settings, add your API key, then click Save settings."
             ),
         )
