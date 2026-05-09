@@ -30,6 +30,33 @@ def env_path() -> Path:
     return Path.cwd() / ".env"
 
 
+def _bundled_tesseract_candidates() -> list[Path]:
+    candidates: list[Path] = []
+
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).parent
+        bundle_root = Path(getattr(sys, "_MEIPASS", exe_dir / "_internal"))
+        candidates.extend(
+            [
+                bundle_root / "tesseract" / "tesseract.exe",
+                exe_dir / "_internal" / "tesseract" / "tesseract.exe",
+                exe_dir / "tesseract" / "tesseract.exe",
+            ]
+        )
+    else:
+        candidates.append(Path.cwd() / "build-vendor" / "tesseract" / "tesseract.exe")
+
+    return candidates
+
+
+def default_tesseract_cmd() -> str:
+    for candidate in _bundled_tesseract_candidates():
+        if candidate.exists():
+            return str(candidate)
+
+    return r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
+
 def _app_dir() -> Path:
     preferred = Path(os.getenv("LOCALAPPDATA", Path.home())) / "MyaDinTran"
     fallback = Path.cwd() / ".myadintran"
@@ -47,15 +74,14 @@ def _app_dir() -> Path:
 def load_settings() -> AppSettings:
     load_dotenv(env_path(), override=True)
     app_dir = _app_dir()
+    env_tesseract_cmd = os.getenv("TESSERACT_CMD", "").strip()
     return AppSettings(
         translation_provider=os.getenv("TRANSLATION_PROVIDER", "gemini").strip().lower() or "gemini",
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite").strip(),
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
         openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip(),
-        tesseract_cmd=os.getenv(
-            "TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-        ).strip(),
+        tesseract_cmd=env_tesseract_cmd or default_tesseract_cmd(),
         cache_path=app_dir / "translation_cache.sqlite3",
         translation_min_interval_ms=int(os.getenv("TRANSLATION_MIN_INTERVAL_MS", "4200")),
     )
@@ -98,9 +124,6 @@ def save_env_settings(
     for key, value in values.items():
         if key not in seen:
             updated_lines.append(f"{key}={value}")
-
-    if "TESSERACT_CMD" not in {line.split("=", 1)[0].strip() for line in updated_lines if "=" in line}:
-        updated_lines.append(r"TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe")
 
     path.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
     for key, value in values.items():

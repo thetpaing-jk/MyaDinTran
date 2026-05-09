@@ -28,7 +28,7 @@ Version 1 focuses on:
 
 1. Install Tesseract OCR for Windows.
 
-   Recommended install path:
+   Development install path:
 
    ```text
    C:\Program Files\Tesseract-OCR\tesseract.exe
@@ -80,6 +80,27 @@ The first run on this machine currently needs:
 
 - Tesseract OCR installed or added to `TESSERACT_CMD`
 - `GEMINI_API_KEY` added to `.env`
+
+## Windows Build
+
+To build a user-facing exe that does not require users to install Tesseract
+manually, build with the included PowerShell script:
+
+```powershell
+.\scripts\Build-MyaDinTran.ps1
+```
+
+The script reads Tesseract from `C:\Program Files\Tesseract-OCR`, creates a
+minimal portable bundle with `tesseract.exe`, its DLLs, and English tessdata,
+then places it inside the PyInstaller app folder. At runtime, MyaDinTran first
+looks for the bundled copy, then falls back to `TESSERACT_CMD`, then to the
+normal Program Files install path.
+
+Use this for a smaller build when you do not want to bundle OCR:
+
+```powershell
+.\scripts\Build-MyaDinTran.ps1 -NoTesseractBundle
+```
 
 For Gemini free tier testing, keep `TRANSLATION_MIN_INTERVAL_MS=4200` to stay near
 the `gemini-2.5-flash-lite` free-tier request rate. Cached subtitle lines still
