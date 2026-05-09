@@ -15,14 +15,12 @@ class TesseractOcr:
             self.pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
         self.tessdata_dir = self._tessdata_dir(tesseract_cmd)
         if self.tessdata_dir is not None:
-            os.environ.setdefault("TESSDATA_PREFIX", str(self.tessdata_dir))
+            os.environ["TESSDATA_PREFIX"] = str(self.tessdata_dir)
 
     def read_text(self, image: Image.Image) -> str:
         processed = self._preprocess(image)
-        config = "--oem 3 --psm 6 -l eng"
-        if self.tessdata_dir is not None:
-            config += f' --tessdata-dir "{self.tessdata_dir}"'
-        return self.pytesseract.image_to_string(processed, config=config).strip()
+        config = "--oem 3 --psm 6"
+        return self.pytesseract.image_to_string(processed, lang="eng", config=config).strip()
 
     def _tessdata_dir(self, tesseract_cmd: str) -> Path | None:
         if not tesseract_cmd:

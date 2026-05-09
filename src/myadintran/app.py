@@ -4,8 +4,8 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QRectF, QSize, Qt, QThreadPool, QTimer
-from PyQt6.QtGui import QColor, QFont, QIcon, QIntValidator, QPainter
+from PyQt6.QtCore import QPoint, QProcess, QRectF, QSize, Qt, QThreadPool, QTimer, QUrl
+from PyQt6.QtGui import QColor, QDesktopServices, QFont, QIcon, QIntValidator, QPainter
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -35,7 +35,9 @@ from myadintran.pipeline import SubtitlePipeline
 from myadintran.region_selector import RegionSelector
 from myadintran.settings import load_settings, save_env_settings
 from myadintran.translator import ApiUsageSnapshot, create_translator
+from myadintran.update_checker import UpdateInfo, download_update_installer, fetch_update_info
 from myadintran.workers import FunctionWorker
+from myadintran import __version__
 
 
 def app_icon_path() -> Path:
@@ -923,10 +925,13 @@ class MainWindow(QMainWindow):
         self.latency_samples = 0
         self.last_api_usage: ApiUsageSnapshot | None = None
         self._paused_before_selection = True
+        self.update_worker: FunctionWorker | None = None
+        self.update_download_worker: FunctionWorker | None = None
 
         self._build_ui()
         self._init_pipeline()
         self._init_hotkeys()
+        QTimer.singleShot(1200, self.check_for_updates)
 
     def _build_ui(self) -> None:
         root = QFrame()
@@ -1311,6 +1316,77 @@ class MainWindow(QMainWindow):
                 "API key is not set.\n\n"
                 "Open Settings, add your API key, then click Save settings."
             ),
+        )
+
+    def check_for_updates(self) -> None:
+        self.update_worker = FunctionWorker(fetch_update_info, __version__)
+        self.update_worker.signals.finished.connect(self._update_check_finished)
+        self.update_worker.signals.failed.connect(self._update_check_failed)
+        QThreadPool.globalInstance().start(self.update_worker)
+
+    def _update_check_finished(self, update_info: UpdateInfo | None) -> None:
+        self.update_worker = None
+        if update_info is None:
+            return
+
+        self.set_status(f"Update available: {update_info.latest_version}")
+        message = QMessageBox(self)
+        message.setWindowIcon(app_icon())
+        message.setIcon(QMessageBox.Icon.Information)
+        message.setWindowTitle("New version available")
+        message.setText(f"MyaDinTran {update_info.latest_version} is available.")
+        message.setInformativeText(
+            f"You are using {update_info.current_version}.\n\n"
+            "Update now will download the latest setup file and start the installer."
+        )
+        update_button = message.addButton("Update now", QMessageBox.ButtonRole.AcceptRole)
+        message.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        message.exec()
+
+        if message.clickedButton() == update_button:
+            self.download_update(update_info)
+
+    def _update_check_failed(self, _error: str) -> None:
+        self.update_worker = None
+
+    def download_update(self, update_info: UpdateInfo) -> None:
+        if not update_info.installer_url:
+            QDesktopServices.openUrl(QUrl(update_info.release_url))
+            return
+
+        self.set_status(f"Downloading {update_info.latest_version}...")
+        self.update_download_worker = FunctionWorker(download_update_installer, update_info)
+        self.update_download_worker.signals.finished.connect(self._update_download_finished)
+        self.update_download_worker.signals.failed.connect(self._update_download_failed)
+        QThreadPool.globalInstance().start(self.update_download_worker)
+
+    def _update_download_finished(self, installer_path: Path) -> None:
+        self.update_download_worker = None
+        self.set_status("Update downloaded")
+
+        message = QMessageBox(self)
+        message.setWindowIcon(app_icon())
+        message.setIcon(QMessageBox.Icon.Information)
+        message.setWindowTitle("Update downloaded")
+        message.setText("The new MyaDinTran installer is ready.")
+        message.setInformativeText("Start the installer now? MyaDinTran will close before setup begins.")
+        install_button = message.addButton("Install now", QMessageBox.ButtonRole.AcceptRole)
+        message.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        message.exec()
+
+        if message.clickedButton() == install_button:
+            if QProcess.startDetached(str(installer_path), []):
+                self.close()
+            else:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(installer_path)))
+
+    def _update_download_failed(self, error: str) -> None:
+        self.update_download_worker = None
+        self.set_status("Update download failed")
+        QMessageBox.warning(
+            self,
+            "Update download failed",
+            f"{error}\n\nOpen GitHub Releases and download the setup file manually.",
         )
 
     def open_settings(self) -> None:

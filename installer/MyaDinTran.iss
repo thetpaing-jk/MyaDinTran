@@ -1,6 +1,6 @@
 #define MyAppName "MyaDinTran"
 #ifndef MyAppVersion
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "1.0.1"
 #endif
 #define MyAppPublisher "thetpaing-jk"
 #define MyAppExeName "MyaDinTran.exe"
