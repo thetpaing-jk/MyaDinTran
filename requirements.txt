@@ -1,0 +1,8 @@
+PyQt6==6.7.1
+dxcam==0.0.5
+pillow==10.4.0
+pytesseract==0.3.13
+google-genai==0.8.0
+openai==2.33.0
+python-dotenv==1.0.1
+keyboard==0.13.5
