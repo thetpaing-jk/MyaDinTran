@@ -1233,6 +1233,12 @@ class MainWindow(QMainWindow):
         return footer
 
     def _init_pipeline(self) -> None:
+        if not self.active_api_key():
+            self.pipeline = None
+            self.set_status(f"{self.settings.translation_provider} API key missing")
+            self.show_missing_api_key_alert()
+            return
+
         try:
             capture = ScreenCapture()
             ocr = TesseractOcr(self.settings.tesseract_cmd)
@@ -1282,6 +1288,17 @@ class MainWindow(QMainWindow):
     def active_provider_label(self) -> str:
         return f"{self.settings.translation_provider}:{self.active_model()}"
 
+    def show_missing_api_key_alert(self) -> None:
+        provider = "OpenAI" if self.settings.translation_provider == "openai" else "Gemini"
+        QMessageBox.warning(
+            self,
+            "API key required",
+            (
+                f"{provider} API key is not set yet.\n\n"
+                "Open Settings, add your API key, then click Save settings."
+            ),
+        )
+
     def open_settings(self) -> None:
         dialog = SettingsDialog(self, self.settings)
         if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -1303,6 +1320,13 @@ class MainWindow(QMainWindow):
             self.usage_badge.setText("token status unknown")
             self.usage_badge.setToolTip(usage_tooltip(None))
             self._set_footer_stat(self.token_stat, "--", "tokens")
+            if not self.active_api_key():
+                if self.pipeline is not None:
+                    self.pipeline.set_paused(True)
+                self.pipeline = None
+                self.set_status(f"{self.settings.translation_provider} API key missing")
+                self.show_missing_api_key_alert()
+                return
             if self.pipeline is not None:
                 self.pipeline.update_translation_settings(
                     self.settings.translation_provider,
@@ -1319,7 +1343,12 @@ class MainWindow(QMainWindow):
 
     def select_region(self) -> None:
         if self.pipeline is None:
-            return
+            if not self.active_api_key():
+                self.show_missing_api_key_alert()
+                return
+            self._init_pipeline()
+            if self.pipeline is None:
+                return
         self._paused_before_selection = self.pipeline.paused
         self.pipeline.set_paused(True)
         self.overlay.hide()
@@ -1369,7 +1398,12 @@ class MainWindow(QMainWindow):
 
     def start(self) -> None:
         if self.pipeline is None:
-            return
+            if not self.active_api_key():
+                self.show_missing_api_key_alert()
+                return
+            self._init_pipeline()
+            if self.pipeline is None:
+                return
         if self.pipeline.region is None:
             self.select_region()
             return
