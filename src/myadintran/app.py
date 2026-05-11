@@ -40,6 +40,9 @@ from myadintran.workers import FunctionWorker
 from myadintran import __version__
 
 
+OCR_ONLY_TEST_MODE = False
+
+
 def app_icon_path() -> Path:
     if getattr(sys, "frozen", False):
         return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)) / "myadintran" / "assets" / "myadintran.ico"
@@ -916,7 +919,10 @@ class MainWindow(QMainWindow):
         self.region_selector: RegionSelector | None = None
         self.pipeline: SubtitlePipeline | None = None
         self.hotkeys = HotkeyManager()
-        self.hotkeys.pause_resume.connect(self.toggle_pause)
+        self.hotkeys.start_requested.connect(self.start)
+        self.hotkeys.pause_resume_requested.connect(self.toggle_pause)
+        self.hotkeys.stop_requested.connect(self.stop)
+        self.hotkeys.toggle_overlay_requested.connect(self.toggle_overlay_visibility)
 
         self.history: deque[tuple[str, str]] = deque(maxlen=5)
         self.translated_count = 0
@@ -1081,16 +1087,17 @@ class MainWindow(QMainWindow):
 
     def _build_hotkeys_card(self) -> QWidget:
         card = Card()
-        card.setMinimumHeight(138)
+        card.setMinimumHeight(166)
         layout = QGridLayout(card)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setHorizontalSpacing(10)
         layout.setVerticalSpacing(12)
 
         rows = [
-            ("Pause / resume", "F8"),
-            ("Move overlay", "Drag"),
-            ("Reset region", "Button"),
+            ("Start", "F8"),
+            ("Pause / resume", "F9"),
+            ("Stop", "F10"),
+            ("Toggle overlay", "F11"),
         ]
         for row, (name, key) in enumerate(rows):
             label = QLabel(name)
@@ -1254,7 +1261,7 @@ class MainWindow(QMainWindow):
         return footer
 
     def _init_pipeline(self) -> None:
-        if not self.active_api_key():
+        if not OCR_ONLY_TEST_MODE and not self.active_api_key():
             self.pipeline = None
             self.set_status("Ready - add API key before translating")
             return
@@ -1262,11 +1269,13 @@ class MainWindow(QMainWindow):
         try:
             capture = ScreenCapture()
             ocr = TesseractOcr(self.settings.tesseract_cmd)
-            translator = create_translator(
-                self.settings.translation_provider,
-                self.active_api_key(),
-                self.active_model(),
-            )
+            translator = None
+            if not OCR_ONLY_TEST_MODE:
+                translator = create_translator(
+                    self.settings.translation_provider,
+                    self.active_api_key(),
+                    self.active_model(),
+                )
             cache = TranslationCache(self.settings.cache_path)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "Startup error", str(exc))
@@ -1281,6 +1290,7 @@ class MainWindow(QMainWindow):
             interval_ms=self.settings.capture_interval_ms,
             stable_text_frames=self.settings.stable_text_frames,
             translation_min_interval_ms=self.settings.translation_min_interval_ms,
+            ocr_only=OCR_ONLY_TEST_MODE,
         )
         self.pipeline.source_text.connect(self.set_source_text)
         self.pipeline.translated.connect(self.overlay.set_text)
@@ -1288,6 +1298,8 @@ class MainWindow(QMainWindow):
         self.pipeline.translation_event.connect(self.on_translation_event)
         self.pipeline.api_usage.connect(self.on_api_usage)
         self.pipeline.status.connect(self.set_status)
+        if OCR_ONLY_TEST_MODE:
+            self.set_status("OCR test mode - API disabled")
 
     def _init_hotkeys(self) -> None:
         try:
@@ -1410,13 +1422,13 @@ class MainWindow(QMainWindow):
             self.usage_badge.setText("token status unknown")
             self.usage_badge.setToolTip(usage_tooltip(None))
             self._set_footer_stat(self.token_stat, "--", "tokens")
-            if not self.active_api_key():
+            if not OCR_ONLY_TEST_MODE and not self.active_api_key():
                 if self.pipeline is not None:
                     self.pipeline.set_paused(True)
                 self.pipeline = None
                 self.set_status("Ready - add API key before translating")
                 return
-            if self.pipeline is not None:
+            if self.pipeline is not None and not OCR_ONLY_TEST_MODE:
                 self.pipeline.update_translation_settings(
                     self.settings.translation_provider,
                     self.active_api_key(),
@@ -1432,7 +1444,7 @@ class MainWindow(QMainWindow):
 
     def select_region(self) -> None:
         if self.pipeline is None:
-            if not self.active_api_key():
+            if not OCR_ONLY_TEST_MODE and not self.active_api_key():
                 self.show_missing_api_key_alert()
                 return
             self._init_pipeline()
@@ -1487,7 +1499,7 @@ class MainWindow(QMainWindow):
 
     def start(self) -> None:
         if self.pipeline is None:
-            if not self.active_api_key():
+            if not OCR_ONLY_TEST_MODE and not self.active_api_key():
                 self.show_missing_api_key_alert()
                 return
             self._init_pipeline()
@@ -1509,6 +1521,13 @@ class MainWindow(QMainWindow):
         self.pause_button.setText("Resume" if paused else "Pause")
         self.title_bar.live_badge.setText("PAUSED" if paused else "LIVE")
 
+    def pause_translation(self) -> None:
+        if self.pipeline is None:
+            return
+        self.pipeline.set_paused(True)
+        self.pause_button.setText("Resume")
+        self.title_bar.live_badge.setText("PAUSED")
+
     def stop(self) -> None:
         if self.pipeline is None:
             return
@@ -1517,6 +1536,9 @@ class MainWindow(QMainWindow):
         self.title_bar.live_badge.setText("STOPPED")
         self.overlay.hide()
         self.set_status("Stopped")
+
+    def toggle_overlay_visibility(self) -> None:
+        self.show_overlay_switch.setChecked(not self.show_overlay_switch.isChecked())
 
     def set_source_text(self, text: str) -> None:
         self.source_text_label.setText(text)

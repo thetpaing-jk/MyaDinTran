@@ -20,8 +20,8 @@ class AppSettings:
     capture_interval_ms: int = 180
     stable_text_frames: int = 2
     translation_min_interval_ms: int = 4200
-    overlay_font_size: int = 26
-    overlay_opacity: float = 0.72
+    overlay_font_size: int = 20
+    overlay_opacity: float = 0.20
 
 
 def env_path() -> Path:

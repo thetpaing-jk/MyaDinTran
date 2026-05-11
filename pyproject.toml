@@ -1,6 +1,6 @@
 [project]
 name = "myadintran"
-version = "1.0.1"
+version = "1.0.2"
 description = "Windows game subtitle translator overlay for Myanmar language"
 requires-python = ">=3.12"
 dependencies = [
